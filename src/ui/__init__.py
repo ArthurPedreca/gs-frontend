@@ -1,1 +1,1 @@
-"""Camada de UI: tema, componentes reutilizaveis, graficos e sidebar."""
+"""Tema, componentes e graficos da interface."""

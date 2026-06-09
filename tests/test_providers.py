@@ -1,4 +1,4 @@
-"""Testes da camada de providers (rodam sem a interface Streamlit)."""
+"""Testes dos providers."""
 
 from src.config import classificar_iqar
 from src.providers import get_focos, get_meteorologia, get_qualidade_ar, get_seca

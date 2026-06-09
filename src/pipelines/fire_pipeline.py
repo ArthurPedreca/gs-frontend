@@ -1,10 +1,4 @@
-"""Pipeline de focos de calor: filtros e agregacoes.
-
-Concentra toda a regra de transformacao dos focos vindos do ``fire_provider``.
-A funcao ``aplicar_filtros`` e o coracao reativo do dashboard: traduz o estado
-dos filtros (datas, UF, bioma, satelite, risco minimo) em um recorte do
-``DataFrame``. As agregacoes alimentam os graficos e KPIs.
-"""
+"""Filtros e agregacoes dos focos de calor."""
 
 from __future__ import annotations
 
@@ -18,7 +12,6 @@ from src.config import LIMIARES
 
 @dataclass
 class FiltrosFogo:
-    """Estado dos filtros aplicaveis aos focos (espelha a sidebar)."""
     data_inicio: dt.date | None = None
     data_fim: dt.date | None = None
     ufs: list[str] = field(default_factory=list)
@@ -28,7 +21,7 @@ class FiltrosFogo:
 
 
 def aplicar_filtros(df: pd.DataFrame, f: FiltrosFogo) -> pd.DataFrame:
-    """Aplica os filtros interativos e devolve o recorte correspondente."""
+    """Recorta o DataFrame de acordo com os filtros."""
     out = df
     if f.data_inicio is not None:
         out = out[out["data"] >= pd.Timestamp(f.data_inicio)]
@@ -46,7 +39,6 @@ def aplicar_filtros(df: pd.DataFrame, f: FiltrosFogo) -> pd.DataFrame:
 
 
 def serie_diaria(df: pd.DataFrame) -> pd.DataFrame:
-    """Serie temporal diaria: contagem de focos e risco medio."""
     if df.empty:
         return pd.DataFrame(columns=["data", "focos", "risco_medio", "frp_medio"])
     g = df.groupby("data").agg(
@@ -60,7 +52,6 @@ def serie_diaria(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def agregar_por_estado(df: pd.DataFrame) -> pd.DataFrame:
-    """Agrega focos por UF (para ranking e mapa de calor por estado)."""
     if df.empty:
         return pd.DataFrame(columns=["uf", "estado", "regiao", "focos",
                                      "risco_medio", "frp_medio", "criticos"])
@@ -76,7 +67,6 @@ def agregar_por_estado(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def agregar_por_bioma(df: pd.DataFrame) -> pd.DataFrame:
-    """Agrega focos por bioma."""
     if df.empty:
         return pd.DataFrame(columns=["bioma", "focos", "risco_medio"])
     g = df.groupby("bioma").agg(
@@ -88,7 +78,6 @@ def agregar_por_bioma(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def top_municipios(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
-    """Ranking dos municipios com mais focos no recorte atual."""
     if df.empty:
         return pd.DataFrame(columns=["municipio", "uf", "focos", "risco_medio"])
     g = df.groupby(["municipio", "uf"]).agg(
@@ -100,7 +89,7 @@ def top_municipios(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
 
 
 def matriz_bioma_semana(df: pd.DataFrame) -> pd.DataFrame:
-    """Matriz bioma x semana (para o heatmap Matplotlib complementar)."""
+    """Matriz bioma x semana para o heatmap."""
     if df.empty:
         return pd.DataFrame()
     tmp = df.copy()
@@ -111,7 +100,6 @@ def matriz_bioma_semana(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def kpis(df: pd.DataFrame) -> dict:
-    """Indicadores-resumo do recorte atual (usado nos cards de KPI)."""
     if df.empty:
         return {"focos": 0, "criticos": 0, "risco_medio": 0.0,
                 "frp_max": 0.0, "uf_critica": "-", "bioma_critico": "-"}

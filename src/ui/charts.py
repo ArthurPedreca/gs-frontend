@@ -1,17 +1,9 @@
-"""Graficos reutilizaveis (Plotly interativo + Matplotlib complementar).
-
-Todas as funcoes recebem ``DataFrame`` ja transformado pelas ``pipelines`` e
-devolvem uma figura, sem tocar no ``session_state``. O tema e aplicado de forma
-central (``_tema``) garantindo identidade visual consistente.
-
-Plotly cobre o requisito de grafico interativo (hover + zoom). Matplotlib entra
-como grafico complementar (heatmap bioma x semana).
-"""
+"""Graficos do dashboard (Plotly e um heatmap em Matplotlib)."""
 
 from __future__ import annotations
 
 import matplotlib
-matplotlib.use("Agg")  # backend nao-interativo (renderiza para o Streamlit)
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 import plotly.express as px
@@ -19,12 +11,10 @@ import plotly.graph_objects as go
 
 from src.config import ESCALA_RISCO, PALETA
 
-# Colorscale continua a partir da escala semantica (0=seguro -> 1=emergencia).
 COLORSCALE_RISCO = [[pos, cor] for pos, cor in ESCALA_RISCO]
 
 
 def _tema(fig: go.Figure, altura: int = 360) -> go.Figure:
-    """Aplica o tema visual do BRASA a uma figura Plotly."""
     fig.update_layout(
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
@@ -49,11 +39,8 @@ def _figura_vazia(msg: str = "Sem dados para o filtro atual") -> go.Figure:
     return _tema(fig, 320)
 
 
-# ---------------------------------------------------------------------------
-# Mapa de focos (Plotly - interativo, hover + zoom) - REQUISITO
-# ---------------------------------------------------------------------------
 def mapa_focos(df: pd.DataFrame, altura: int = 520) -> go.Figure:
-    """Mapa geografico dos focos, colorido pelo risco e dimensionado pelo FRP."""
+    """Mapa dos focos, colorido pelo risco e dimensionado pelo FRP."""
     if df.empty:
         return _figura_vazia("Nenhum foco no recorte selecionado")
     amostra = df if len(df) <= 4000 else df.sample(4000, random_state=42)
@@ -76,13 +63,9 @@ def mapa_focos(df: pd.DataFrame, altura: int = 520) -> go.Figure:
     return fig
 
 
-# ---------------------------------------------------------------------------
-# Serie temporal (Plotly) - reutilizada no Panorama e em Analises
-# ---------------------------------------------------------------------------
 def serie_temporal(df: pd.DataFrame, y: str = "focos", titulo: str = "",
                    cor: str | None = None, anomalias: pd.DataFrame | None = None,
                    altura: int = 340) -> go.Figure:
-    """Linha temporal generica. Marca anomalias em vermelho quando fornecidas."""
     if df.empty:
         return _figura_vazia()
     cor = cor or PALETA.brand
@@ -102,12 +85,8 @@ def serie_temporal(df: pd.DataFrame, y: str = "focos", titulo: str = "",
     return _tema(fig, altura)
 
 
-# ---------------------------------------------------------------------------
-# Ranking de barras (Plotly) - reutilizado por UF e por bioma
-# ---------------------------------------------------------------------------
 def barras_ranking(df: pd.DataFrame, x: str, y: str, titulo: str = "",
                    cor_valor: str | None = None, altura: int = 340) -> go.Figure:
-    """Barras horizontais ordenadas; cor por valor (escala de risco) opcional."""
     if df.empty:
         return _figura_vazia()
     d = df.sort_values(x)
@@ -121,12 +100,8 @@ def barras_ranking(df: pd.DataFrame, x: str, y: str, titulo: str = "",
     return _tema(fig, altura)
 
 
-# ---------------------------------------------------------------------------
-# Rosca por bioma (Plotly)
-# ---------------------------------------------------------------------------
 def rosca(df: pd.DataFrame, nomes: str, valores: str, titulo: str = "",
           altura: int = 340) -> go.Figure:
-    """Grafico de rosca (distribuicao por categoria)."""
     if df.empty:
         return _figura_vazia()
     fig = px.pie(df, names=nomes, values=valores, hole=0.55,
@@ -136,11 +111,7 @@ def rosca(df: pd.DataFrame, nomes: str, valores: str, titulo: str = "",
     return _tema(fig, altura)
 
 
-# ---------------------------------------------------------------------------
-# Gauge de risco (Plotly) - usado no Risco IA
-# ---------------------------------------------------------------------------
 def gauge_risco(prob: float, titulo: str = "Risco previsto", altura: int = 260) -> go.Figure:
-    """Medidor (0-100%) com faixas coloridas pela escala semantica."""
     fig = go.Figure(go.Indicator(
         mode="gauge+number",
         value=round(prob * 100, 1),
@@ -163,11 +134,8 @@ def gauge_risco(prob: float, titulo: str = "Risco previsto", altura: int = 260) 
     return _tema(fig, altura)
 
 
-# ---------------------------------------------------------------------------
-# Heatmap bioma x semana (Matplotlib) - grafico COMPLEMENTAR
-# ---------------------------------------------------------------------------
 def heatmap_bioma_semana(matriz: pd.DataFrame):
-    """Heatmap (Matplotlib) da intensidade de focos por bioma ao longo das semanas."""
+    """Heatmap de focos por bioma ao longo das semanas."""
     fig, ax = plt.subplots(figsize=(9, 3.4))
     fig.patch.set_alpha(0)
     ax.set_facecolor("none")

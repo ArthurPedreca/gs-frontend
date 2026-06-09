@@ -1,16 +1,8 @@
-"""Provider de focos de calor - replica o BDQueimadas do INPE.
+"""Focos de calor no formato do BDQueimadas (INPE).
 
-O BDQueimadas disponibiliza focos em CSV/GeoJSON com os campos:
-``DataHora, Satelite, Pais, Estado, Municipio, Bioma, DiaSemChuva,
-Precipitacao, RiscoFogo, Latitude, Longitude, FRP``.
-
-Aqui geramos um conjunto SIMULADO porem fiel a esse schema e calibrado pelas
-estatisticas reais de 2025 (distribuicao por bioma/UF, Pantanal em forte queda,
-Cerrado/Caatinga concentrando a maior parte dos focos). A geracao e
-deterministica (seed fixa) para garantir reprodutibilidade em aula e nos testes.
-
-Em producao, bastaria trocar ``get_focos`` por uma chamada HTTP ao endpoint de
-dados abertos do INPE mantendo o mesmo contrato de saida.
+Gera os focos de forma simulada, mas com os mesmos campos do CSV do INPE e
+distribuicao por bioma/UF parecida com a de 2025. Seed fixa para repetir sempre
+o mesmo resultado.
 """
 
 from __future__ import annotations
@@ -28,8 +20,6 @@ from src.config import (
     UFS,
 )
 
-# Municipios representativos por UF (apenas para rotular os focos de forma
-# plausivel; a posicao geografica continua sendo amostrada ao redor da UF).
 MUNICIPIOS = {
     "AC": ["Rio Branco", "Feijo", "Sena Madureira"],
     "AM": ["Apui", "Labrea", "Manicore", "Humaita"],
@@ -62,13 +52,10 @@ MUNICIPIOS = {
 
 
 def _amostrar_focos_uf(uf, n: int, datas, rng) -> dict:
-    """Gera ``n`` focos plausiveis para uma UF (vetorizado)."""
-    # Dispersao geografica ao redor do centroide da UF, limitada ao territorio.
     lat = np.clip(uf.lat + rng.normal(0, 1.6, n), -33.8, 5.3)
     lon = np.clip(uf.lon + rng.normal(0, 1.6, n), -74.0, -34.8)
 
-    # Estiagem: quanto mais dias sem chuva, maior o risco de fogo. Caatinga e
-    # Cerrado tendem a estiagens mais longas.
+    # mais dias sem chuva -> mais risco; Caatinga e Cerrado secam mais
     base_estiagem = {"Caatinga": 26, "Cerrado": 22, "Pantanal": 18,
                      "Amazonia": 12, "Mata Atlantica": 8, "Pampa": 6}
     dias_sem_chuva = np.clip(
@@ -79,15 +66,12 @@ def _amostrar_focos_uf(uf, n: int, datas, rng) -> dict:
         dias_sem_chuva > 0, 0.0, np.round(rng.exponential(4, n), 1)
     )
 
-    # RiscoFogo (0-1): cresce com a estiagem, com teto e ruido.
     risco = np.clip(0.25 + dias_sem_chuva / 60 + rng.normal(0, 0.12, n), 0.02, 0.99)
     risco = np.round(risco, 2)
 
-    # FRP (Fire Radiative Power, MW): cauda longa, maior sob risco alto.
     frp = np.round(rng.gamma(shape=2.0, scale=15 + 60 * risco), 1)
 
     municipios = rng.choice(MUNICIPIOS.get(uf.sigla, [uf.nome]), n)
-    # Satelite de referencia domina; demais aparecem com menor frequencia.
     pesos_sat = np.array([0.45 if s == SATELITE_REFERENCIA else 0.55 / (len(SATELITES) - 1)
                           for s in SATELITES])
     satelites = rng.choice(SATELITES, n, p=pesos_sat / pesos_sat.sum())
@@ -117,21 +101,12 @@ def get_focos(
     total_focos: int = 9000,
     seed: int = RANDOM_SEED,
 ) -> pd.DataFrame:
-    """Retorna um ``DataFrame`` de focos de calor no schema do BDQueimadas.
-
-    Args:
-        janela_dias: tamanho da janela temporal (encerra na data atual).
-        total_focos: volume total de focos simulados no periodo.
-        seed: semente para reprodutibilidade.
-
-    Returns:
-        DataFrame com uma linha por foco detectado.
-    """
+    """Retorna os focos de calor do periodo."""
     rng = np.random.default_rng(seed)
 
     hoje = dt.date.today()
     inicio = hoje - dt.timedelta(days=janela_dias)
-    # Eixo de datas com peso sazonal: focos sobem no fim da janela (pico da seca).
+    # mais focos no fim da janela (pico da seca)
     dias = pd.date_range(inicio, hoje, freq="D")
     sazonal = np.linspace(0.6, 1.6, len(dias)) ** 2
     sazonal = sazonal / sazonal.sum()
@@ -155,7 +130,7 @@ def get_focos(
     return df.sort_values("data_hora").reset_index(drop=True)
 
 
-if __name__ == "__main__":  # execucao isolada, sem interface (debug por console)
+if __name__ == "__main__":
     amostra = get_focos()
     print(f"Focos simulados: {len(amostra):,}")
     print(amostra.head(8).to_string(index=False))

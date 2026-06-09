@@ -1,9 +1,4 @@
-"""Tela 2 - Monitoramento de Queimadas (detalhe geografico).
-
-Aprofunda o panorama no espaco: um mapa interativo (Plotly) onde cada ponto e um
-foco, colorido pelo risco e dimensionado pelo FRP. Acompanham o ranking de UFs e
-os municipios mais criticos do recorte atual.
-"""
+"""Mapa e ranking de queimadas."""
 
 from __future__ import annotations
 
@@ -18,8 +13,7 @@ def render(ctx: dict) -> None:
     df = ctx["focos_filtrados"]
     cabecalho_secao(
         "Monitoramento de Queimadas",
-        "Cada ponto e um foco de calor detectado por satelite. Passe o mouse para "
-        "detalhes; use o scroll para dar zoom.",
+        "Cada ponto e um foco detectado por satelite.",
     )
 
     k = kpis(df)

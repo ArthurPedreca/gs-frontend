@@ -1,59 +1,40 @@
-"""Configuracao central e dados de referencia da plataforma BRASA.
-
-Este modulo concentra constantes de dominio (estados, biomas, satelites),
-pesos calibrados a partir das estatisticas REAIS de 2025 (INPE/BDQueimadas,
-Monitor de Secas/ANA) e a paleta de cores semanticas usada em todo o sistema.
-
-Centralizar isso aqui mantem providers, pipelines e UI consistentes e evita
-"numeros magicos" espalhados pelo codigo.
-"""
+"""Constantes de dominio, cores e dados de referencia."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-# ---------------------------------------------------------------------------
-# Identidade do sistema (design system / branding ficticio)
-# ---------------------------------------------------------------------------
+# Identidade do sistema
 APP_NAME = "BRASA"
 APP_LONG_NAME = "Brasil Resiliente: Alerta e Situacao Ambiental"
 APP_TAGLINE = "Do foco ao panorama - inteligencia para eventos climaticos extremos."
 APP_VERSION = "1.0.0"
 
-# Seed global -> dados simulados deterministicos (reproduzibilidade em aula/testes).
 RANDOM_SEED = 42
-
-# Janela temporal padrao de monitoramento (dias).
 DEFAULT_WINDOW_DAYS = 120
 
 
-# ---------------------------------------------------------------------------
-# Cores semanticas de criticidade (usadas em mapas, KPIs, badges e legendas)
-# Escala unica reaproveitada por TODAS as ameacas (fogo, seca, ar).
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Paleta:
-    # superficie / tema (centro de operacoes - dark)
     bg: str = "#0E1117"
     surface: str = "#161B2E"
     surface_2: str = "#1E2640"
     grid: str = "#2A3350"
     text: str = "#E6EAF2"
     text_muted: str = "#94A3B8"
-    brand: str = "#FF6A3D"  # ember / fogo
+    brand: str = "#FF6A3D"
     brand_soft: str = "#FFB199"
 
-    # escala semantica de criticidade (do seguro ao catastrofico)
-    seguro: str = "#22C55E"      # verde  - baixo risco / area produtiva
-    atencao: str = "#EAB308"     # amarelo - atencao
-    alerta: str = "#F97316"      # laranja - alerta
-    critico: str = "#EF4444"     # vermelho - critico
-    emergencia: str = "#7F1D1D"  # vinho   - emergencia / catastrofico
+    # criticidade: do seguro ao catastrofico
+    seguro: str = "#22C55E"
+    atencao: str = "#EAB308"
+    alerta: str = "#F97316"
+    critico: str = "#EF4444"
+    emergencia: str = "#7F1D1D"
 
 
 PALETA = Paleta()
 
-# Niveis de criticidade ordenados (rotulo -> cor). Fonte unica de verdade.
 NIVEIS_CRITICIDADE: list[tuple[str, str]] = [
     ("Seguro", PALETA.seguro),
     ("Atencao", PALETA.atencao),
@@ -63,7 +44,7 @@ NIVEIS_CRITICIDADE: list[tuple[str, str]] = [
 ]
 COR_POR_NIVEL: dict[str, str] = {nome: cor for nome, cor in NIVEIS_CRITICIDADE}
 
-# Escala continua (0-100) para gauges / heatmaps de risco.
+# usada nos gauges/heatmaps de risco (0-100)
 ESCALA_RISCO = [
     (0.0, PALETA.seguro),
     (0.40, PALETA.atencao),
@@ -72,12 +53,9 @@ ESCALA_RISCO = [
     (1.0, PALETA.emergencia),
 ]
 
-
-# ---------------------------------------------------------------------------
-# Satelites usados pelo INPE para deteccao de focos (referencia real)
-# ---------------------------------------------------------------------------
+# satelites usados pelo INPE
 SATELITES = [
-    "AQUA_M-T",   # satelite de referencia do INPE
+    "AQUA_M-T",
     "TERRA_M-M",
     "NOAA-20",
     "NOAA-21",
@@ -92,15 +70,6 @@ BIOMAS = ["Amazonia", "Cerrado", "Caatinga", "Pantanal", "Mata Atlantica", "Pamp
 REGIOES = ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"]
 
 
-# ---------------------------------------------------------------------------
-# Unidades federativas com metadados calibrados pelos dados de 2025.
-#
-# peso_fogo   -> participacao relativa nos focos de 2025 (Cerrado/Caatinga e
-#                MATOPIBA altos; Pantanal e Amazonia em forte queda).
-# seca_cat    -> categoria do Monitor de Secas em nov/2025 (S0..S4 ou "").
-#                8 UFs tiveram 100% do territorio em seca: CE, DF, GO, MG, PI,
-#                RJ, SP, TO.
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class UF:
     sigla: str
@@ -109,11 +78,12 @@ class UF:
     bioma: str
     lat: float
     lon: float
-    peso_fogo: float
-    seca_cat: str
-    seca_pct: float  # % do territorio sob seca
+    peso_fogo: float   # participacao nos focos (calibrado por 2025)
+    seca_cat: str      # categoria do Monitor de Secas (nov/2025)
+    seca_pct: float    # % do territorio sob seca
 
 
+# 8 UFs tiveram 100% do territorio em seca em nov/2025: CE, DF, GO, MG, PI, RJ, SP, TO
 UFS: list[UF] = [
     UF("AC", "Acre", "Norte", "Amazonia", -9.0, -70.5, 1.2, "S1", 35),
     UF("AM", "Amazonas", "Norte", "Amazonia", -3.4, -65.0, 3.0, "S1", 28),
@@ -148,15 +118,13 @@ UF_POR_SIGLA: dict[str, UF] = {uf.sigla: uf for uf in UFS}
 SIGLAS = [uf.sigla for uf in UFS]
 
 
-# ---------------------------------------------------------------------------
-# Faixas do Indice de Qualidade do Ar (IQAr) - CONAMA 506/2024
-# ---------------------------------------------------------------------------
+# Faixas do IQAr (CONAMA 506/2024)
 @dataclass(frozen=True)
 class FaixaIQAr:
     nome: str
-    limite: int      # limite superior do indice
+    limite: int
     cor: str
-    nivel: str       # mapeia para a escala de criticidade
+    nivel: str
 
 
 FAIXAS_IQAR: list[FaixaIQAr] = [
@@ -169,16 +137,13 @@ FAIXAS_IQAR: list[FaixaIQAr] = [
 
 
 def classificar_iqar(indice: float) -> FaixaIQAr:
-    """Retorna a faixa do IQAr correspondente ao indice informado."""
     for faixa in FAIXAS_IQAR:
         if indice <= faixa.limite:
             return faixa
     return FAIXAS_IQAR[-1]
 
 
-# ---------------------------------------------------------------------------
-# Categorias do Monitor de Secas (ANA) -> nivel de criticidade
-# ---------------------------------------------------------------------------
+# Categorias do Monitor de Secas (ANA)
 SECA_LABEL: dict[str, str] = {
     "": "Sem seca",
     "S0": "Seca fraca",
@@ -197,16 +162,13 @@ SECA_NIVEL: dict[str, str] = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Limiares padrao de risco de fogo (usados nos filtros e nos alertas).
-# ---------------------------------------------------------------------------
 @dataclass
 class Limiares:
-    risco_fogo_alerta: float = 0.70   # RiscoFogo (0-1) acima disso = critico
-    frp_alto: float = 80.0            # Fire Radiative Power (MW) considerado alto
-    dias_sem_chuva_critico: int = 30  # estiagem prolongada
-    prob_modelo_alerta: float = 0.65  # probabilidade do modelo de IA p/ sugerir alerta
-    iqar_alerta: int = 81             # IQAr "Ruim" (>80) ou pior dispara alerta de ar
+    risco_fogo_alerta: float = 0.70
+    frp_alto: float = 80.0
+    dias_sem_chuva_critico: int = 30
+    prob_modelo_alerta: float = 0.65
+    iqar_alerta: int = 81
 
 
 LIMIARES = Limiares()

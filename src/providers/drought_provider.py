@@ -1,10 +1,7 @@
-"""Provider de seca - replica o Monitor de Secas (ANA).
+"""Seca por estado, no formato do Monitor de Secas (ANA).
 
-O Monitor de Secas classifica o territorio em categorias de intensidade:
-``S0`` (fraca), ``S1`` (moderada), ``S2`` (grave), ``S3`` (extrema) e
-``S4`` (excepcional). As categorias por UF aqui refletem o panorama real de
-nov/2025 (8 UFs com 100% do territorio sob seca). Sobre essa base, o provider
-sintetiza um pequeno historico mensal para permitir analise de tendencia.
+Categorias de S0 (fraca) a S4 (excepcional). A situacao do mes atual usa os
+valores de nov/2025; os meses anteriores sao um historico aproximado.
 """
 
 from __future__ import annotations
@@ -16,21 +13,11 @@ import pandas as pd
 
 from src.config import RANDOM_SEED, SECA_LABEL, SECA_NIVEL, UFS
 
-# Ordem das categorias para "andar" no historico.
 _ORDEM = ["", "S0", "S1", "S2", "S3", "S4"]
 
 
 def get_seca(meses: int = 6, seed: int = RANDOM_SEED) -> pd.DataFrame:
-    """Retorna o panorama de seca por UF com historico mensal.
-
-    Args:
-        meses: quantidade de meses de historico (terminando no mes atual).
-        seed: semente para reprodutibilidade.
-
-    Returns:
-        DataFrame com colunas: data, uf, estado, regiao, categoria, rotulo,
-        nivel, pct_territorio.
-    """
+    """Panorama de seca por UF com historico mensal."""
     rng = np.random.default_rng(seed + 7)
     hoje = dt.date.today().replace(day=1)
     competencias = pd.date_range(end=hoje, periods=meses, freq="MS")
@@ -40,13 +27,11 @@ def get_seca(meses: int = 6, seed: int = RANDOM_SEED) -> pd.DataFrame:
         cat_atual_idx = _ORDEM.index(uf.seca_cat) if uf.seca_cat in _ORDEM else 0
         pct_atual = uf.seca_pct
         for i, comp in enumerate(competencias):
-            # Reconstroi um historico que converge para a situacao atual:
-            # meses anteriores tendem a ser um pouco menos severos.
             recuo = (len(competencias) - 1 - i)
             idx = max(0, cat_atual_idx - rng.integers(0, max(1, recuo)))
             categoria = _ORDEM[idx]
             pct = float(np.clip(pct_atual - recuo * rng.uniform(3, 9), 0, 100))
-            if i == len(competencias) - 1:  # mes corrente = valor calibrado
+            if i == len(competencias) - 1:  # mes atual
                 categoria, pct = uf.seca_cat, float(pct_atual)
             linhas.append({
                 "data": comp,
@@ -65,6 +50,6 @@ def get_seca(meses: int = 6, seed: int = RANDOM_SEED) -> pd.DataFrame:
 if __name__ == "__main__":
     df = get_seca()
     atual = df[df["data"] == df["data"].max()]
-    print("Panorama de seca (mes corrente):")
+    print("Panorama de seca (mes atual):")
     print(atual.sort_values("pct_territorio", ascending=False)
           [["uf", "categoria", "rotulo", "pct_territorio"]].head(12).to_string(index=False))

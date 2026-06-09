@@ -1,12 +1,6 @@
-"""BRASA - Central de Eventos Climaticos Extremos (ponto de entrada).
+"""BRASA - dashboard de eventos climaticos extremos.
 
-Este arquivo e propositalmente FINO: ele apenas orquestra as camadas. Toda a
-logica vive em ``src/`` (providers, pipelines, features, state, ui). Aqui
-acontece a composicao do layout, o ciclo de carregamento com design para
-latencia e o roteamento entre as abas.
-
-Execucao:
-    streamlit run app.py
+Rodar com: streamlit run app.py
 """
 
 from __future__ import annotations
@@ -15,7 +9,6 @@ import time
 
 import streamlit as st
 
-from src.config import APP_NAME
 from src.pipelines.fire_pipeline import (
     aplicar_filtros,
     agregar_por_estado,
@@ -37,11 +30,7 @@ from src.features import alerts, analytics, fire_monitor, overview, risk_ai
 
 
 def _bootstrap() -> dict:
-    """Carrega dados e modelo com tratamento visual de latencia.
-
-    Na 1a carga da sessao mostra um painel de progresso (design para latencia).
-    Nos reruns seguintes os dados ja estao em cache e retornam instantaneamente.
-    """
+    # primeira carga mostra o progresso; depois os dados vem do cache
     if not st.session_state[KEYS["carregado"]]:
         with st.status("Conectando aos satelites e fontes oficiais...",
                        expanded=True) as status:
@@ -66,7 +55,6 @@ def _bootstrap() -> dict:
 
 
 def _montar_contexto(dados: dict, filtros) -> dict:
-    """Aplica filtros e calcula os derivados compartilhados pelas telas."""
     focos_filtrados = aplicar_filtros(dados["focos"], filtros)
     fogo_uf = agregar_por_estado(focos_filtrados)
 
@@ -111,7 +99,7 @@ def main() -> None:
     with aba_alertas:
         alerts.render(ctx)
 
-    rodape("Dados simulados com base em estatisticas reais de 2025.")
+    rodape("Dados simulados com base em estatisticas de 2025.")
 
 
 if __name__ == "__main__":

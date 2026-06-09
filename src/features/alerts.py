@@ -1,16 +1,4 @@
-"""Tela 5 - Sala de Alertas (Human-in-the-loop).
-
-Fecha o storytelling na ACAO. O sistema gera recomendacoes (insights) a partir
-do cruzamento das fontes e do modelo de IA; cada recomendacao precisa ser
-validada por um operador humano antes de virar uma ordem operacional:
-
-    Aprovar  -> emite o alerta como sugerido
-    Ajustar  -> aprova com severidade revisada e justificativa
-    Recusar  -> descarta com justificativa
-
-As decisoes sao persistidas no ``session_state`` (camada ``state``) e sobrevivem
-ao ciclo de rerun. Este e o componente de feedback humano exigido no enunciado.
-"""
+"""Sala de alertas: o operador decide sobre cada alerta sugerido."""
 
 from __future__ import annotations
 
@@ -27,8 +15,7 @@ _NIVEIS = [n for n, _ in NIVEIS_CRITICIDADE]
 def render(ctx: dict) -> None:
     cabecalho_secao(
         "Sala de Alertas",
-        "Insights gerados pelo sistema aguardando validacao humana antes de virarem "
-        "acao operacional.",
+        "Alertas sugeridos pelo sistema para aprovar, ajustar ou recusar.",
     )
 
     alertas = gerar_alertas(ctx["fogo_uf"], ctx["risco"], ctx["ar"],
@@ -37,19 +24,17 @@ def render(ctx: dict) -> None:
     pendentes = sum(1 for a in alertas if get_decisao(a["id"]) is None)
 
     linha_kpis([
-        {"label": "Sugeridos", "valor": str(len(alertas)), "ajuda": "Insights na fila"},
-        {"label": "Pendentes", "valor": str(pendentes), "nivel": "Alerta",
-         "ajuda": "Aguardando decisao"},
+        {"label": "Sugeridos", "valor": str(len(alertas))},
+        {"label": "Pendentes", "valor": str(pendentes), "nivel": "Alerta"},
         {"label": "Aprovados", "valor": str(resumo["Aprovado"]), "nivel": "Seguro"},
         {"label": "Ajustados", "valor": str(resumo["Ajustado"]), "nivel": "Atencao"},
         {"label": "Recusados", "valor": str(resumo["Recusado"]), "nivel": "Critico"},
     ])
 
     legenda_criticidade("Severidade sugerida")
-    st.caption("As decisoes ficam salvas durante a sessao (resistem ao rerun).")
 
     if not alertas:
-        st.success("Nenhum alerta no recorte atual. Situacao sob controle. ✅", icon="✅")
+        st.success("Nenhum alerta no recorte atual.", icon="✅")
         return
 
     for a in alertas:
@@ -59,7 +44,6 @@ def render(ctx: dict) -> None:
 
 
 def _render_card(a: dict) -> None:
-    """Renderiza um cartao de alerta com o fluxo de decisao humana."""
     with st.container(border=True):
         info, acao = st.columns([2.3, 1])
 
@@ -84,7 +68,6 @@ def _render_card(a: dict) -> None:
 
 
 def _form_decisao(a: dict) -> None:
-    """Formulario de decisao (aparece enquanto o alerta esta pendente)."""
     aid = a["id"]
     decisao = st.radio("Decisao", ["Aprovar", "Ajustar", "Recusar"],
                        key=f"dec_{aid}", horizontal=False)
@@ -106,7 +89,6 @@ def _form_decisao(a: dict) -> None:
 
 
 def _mostrar_decisao(a: dict, d: dict) -> None:
-    """Mostra o status apos a decisao + opcao de reabrir."""
     txt = f"**{d['decisao']}** · {d['quando']}"
     if d["decisao"] == "Aprovado":
         st.success(txt + (f"\n\nAlerta emitido como **{d['severidade_final']}**."
@@ -126,7 +108,6 @@ def _mostrar_decisao(a: dict, d: dict) -> None:
 
 
 def _historico(alertas: list[dict]) -> None:
-    """Log das decisoes tomadas na sessao."""
     decididos = [(a, get_decisao(a["id"])) for a in alertas if get_decisao(a["id"])]
     with st.expander(f"📜 Historico de decisoes ({len(decididos)})"):
         if not decididos:

@@ -1,9 +1,4 @@
-"""Tela 3 - Analises & Tendencias.
-
-Cruza tempo, espaco e severidade. Combina graficos Plotly (tendencia, ranking)
-com um heatmap em Matplotlib (grafico complementar) que revela a sazonalidade
-por bioma ao longo das semanas.
-"""
+"""Tendencias e comparativos."""
 
 from __future__ import annotations
 
@@ -24,7 +19,7 @@ def render(ctx: dict) -> None:
     df = ctx["focos_filtrados"]
     cabecalho_secao(
         "Analises & Tendencias",
-        "Como o risco evolui no tempo, no territorio e entre biomas.",
+        "Evolucao do risco no tempo, no territorio e entre biomas.",
     )
 
     aba_tempo, aba_territorio, aba_sazonal = st.tabs(
@@ -39,7 +34,7 @@ def render(ctx: dict) -> None:
                 charts.serie_temporal(serie, y="risco_medio", cor=PALETA.alerta),
                 width="stretch")
         with col2:
-            st.markdown("##### FRP medio diario (intensidade do fogo)")
+            st.markdown("##### FRP medio diario")
             st.plotly_chart(
                 charts.serie_temporal(serie, y="frp_medio", cor=PALETA.critico),
                 width="stretch")
@@ -62,6 +57,5 @@ def render(ctx: dict) -> None:
 
     with aba_sazonal:
         st.markdown("##### Intensidade de focos por bioma x semana")
-        st.caption("Grafico complementar (Matplotlib): quanto mais claro, mais focos.")
         st.pyplot(charts.heatmap_bioma_semana(matriz_bioma_semana(df)),
                   width="stretch")

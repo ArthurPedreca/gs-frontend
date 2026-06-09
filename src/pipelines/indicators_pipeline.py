@@ -1,19 +1,7 @@
-"""Indicadores nacionais e geracao de insights (alertas sugeridos).
-
-Cruza as quatro fontes (focos, seca, ar, risco previsto) para produzir:
-
-- ``indicadores_nacionais``: KPIs de alto nivel para o panorama.
-- ``gerar_alertas``: a lista de RECOMENDACOES geradas pelo sistema. Cada item e
-  um "insight" que sera submetido ao operador humano (human-in-the-loop) na Sala
-  de Alertas, onde sera aprovado, ajustado ou recusado.
-
-Manter a geracao de alertas aqui (e nao na UI) garante que a regra de decisao e
-testavel e independente do framework de interface.
-"""
+"""Indicadores nacionais e geracao dos alertas sugeridos."""
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from src.config import LIMIARES, SECA_LABEL
@@ -21,7 +9,6 @@ from src.config import LIMIARES, SECA_LABEL
 
 def indicadores_nacionais(focos: pd.DataFrame, seca: pd.DataFrame,
                           ar: pd.DataFrame, risco: pd.DataFrame) -> dict:
-    """Consolida indicadores de alto nivel cruzando as fontes."""
     seca_atual = seca[seca["data"] == seca["data"].max()] if not seca.empty else seca
     return {
         "focos_total": int(len(focos)),
@@ -42,23 +29,23 @@ def _novo_alerta(tipo, severidade, titulo, local, descricao, recomendacao, fonte
     return {
         "id": f"{tipo[:3].upper()}-{abs(hash((tipo, local))) % 10000:04d}",
         "tipo": tipo,
-        "severidade": severidade,   # nivel de criticidade (cor semantica)
+        "severidade": severidade,
         "titulo": titulo,
         "local": local,
         "descricao": descricao,
         "recomendacao": recomendacao,
         "fonte": fonte,
-        "score": round(float(score), 3),  # usado para ordenar por prioridade
+        "score": round(float(score), 3),
     }
 
 
 def gerar_alertas(focos_uf: pd.DataFrame, risco: pd.DataFrame,
                   ar: pd.DataFrame, seca: pd.DataFrame,
                   anomalias: pd.DataFrame | None = None) -> list[dict]:
-    """Gera a fila de alertas sugeridos a partir do estado atual dos dados."""
+    """Monta a fila de alertas a partir do estado atual dos dados."""
     alertas: list[dict] = []
 
-    # 1) Risco de incendio previsto pelo modelo (UFs criticas/emergencia).
+    # risco previsto pelo modelo
     if not risco.empty:
         for _, r in risco[risco["nivel"].isin(["Critico", "Emergencia"])].head(4).iterrows():
             evac = r["nivel"] == "Emergencia"
@@ -79,7 +66,7 @@ def gerar_alertas(focos_uf: pd.DataFrame, risco: pd.DataFrame,
                 score=r["prob_incendio"],
             ))
 
-    # 2) Focos concentrados (mais focos criticos observados por UF).
+    # focos criticos concentrados
     if not focos_uf.empty:
         for _, r in focos_uf.sort_values("criticos", ascending=False).head(2).iterrows():
             if r["criticos"] <= 0:
@@ -97,7 +84,7 @@ def gerar_alertas(focos_uf: pd.DataFrame, risco: pd.DataFrame,
                 score=min(1.0, r["criticos"] / max(1, focos_uf["criticos"].max())),
             ))
 
-    # 3) Qualidade do ar (cidades acima do limiar de alerta).
+    # qualidade do ar acima do limiar
     if not ar.empty:
         for _, r in ar[ar["iqar"] >= LIMIARES.iqar_alerta].head(3).iterrows():
             alertas.append(_novo_alerta(
@@ -113,7 +100,7 @@ def gerar_alertas(focos_uf: pd.DataFrame, risco: pd.DataFrame,
                 score=min(1.0, r["iqar"] / 300),
             ))
 
-    # 4) Seca extrema (gestao hidrica).
+    # seca extrema
     if not seca.empty:
         atual = seca[seca["data"] == seca["data"].max()]
         for _, r in atual[atual["categoria"].isin(["S3", "S4"])].head(3).iterrows():
@@ -129,7 +116,7 @@ def gerar_alertas(focos_uf: pd.DataFrame, risco: pd.DataFrame,
                 score=r["pct_territorio"] / 100,
             ))
 
-    # 5) Anomalia temporal (pico atipico de focos).
+    # pico anomalo de focos
     if anomalias is not None and not anomalias.empty and bool(anomalias["anomalia"].any()):
         pico = anomalias[anomalias["anomalia"]].sort_values("zscore").iloc[-1]
         alertas.append(_novo_alerta(
@@ -140,11 +127,10 @@ def gerar_alertas(focos_uf: pd.DataFrame, risco: pd.DataFrame,
             descricao=(f"Dia {pico['data'].date()} com {int(pico['focos'])} focos "
                        f"(z-score {pico['zscore']:.1f}) acima do padrao recente."),
             recomendacao="Investigar causa (frente seca, evento de fogo de grande porte).",
-            fonte="Deteccao de anomalias (IA)",
+            fonte="Deteccao de anomalias",
             score=min(1.0, float(pico["zscore"]) / 4),
         ))
 
-    # Prioriza por severidade e depois por score.
     ordem = {"Emergencia": 0, "Critico": 1, "Alerta": 2, "Atencao": 3, "Seguro": 4}
     alertas.sort(key=lambda a: (ordem.get(a["severidade"], 9), -a["score"]))
     return alertas

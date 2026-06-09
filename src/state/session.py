@@ -1,13 +1,4 @@
-"""Gerenciamento centralizado de estado via ``st.session_state``.
-
-Toda leitura/escrita de estado persistente da aplicacao passa por aqui. Isso
-mantem as ``features`` desacopladas dos detalhes do ``session_state`` e garante
-que o ciclo de rerun do Streamlit preserve:
-
-- os filtros selecionados na sidebar;
-- as decisoes humanas tomadas na Sala de Alertas (human-in-the-loop);
-- a flag de "dados carregados" (usada no design para latencia).
-"""
+"""Estado da sessao: filtros e decisoes da Sala de Alertas."""
 
 from __future__ import annotations
 
@@ -18,7 +9,6 @@ import streamlit as st
 from src.config import DEFAULT_WINDOW_DAYS
 from src.pipelines.fire_pipeline import FiltrosFogo
 
-# Nomes canonicos das chaves de estado (evita strings soltas pelo codigo).
 KEYS = {
     "datas": "flt_datas",
     "ufs": "flt_ufs",
@@ -31,7 +21,6 @@ KEYS = {
 
 
 def inicializar_estado() -> None:
-    """Define os valores padrao no primeiro carregamento da sessao."""
     hoje = dt.date.today()
     defaults = {
         KEYS["datas"]: (hoje - dt.timedelta(days=DEFAULT_WINDOW_DAYS), hoje),
@@ -48,11 +37,10 @@ def inicializar_estado() -> None:
 
 
 def ler_filtros() -> FiltrosFogo:
-    """Le os filtros atuais do ``session_state`` como objeto de dominio."""
     datas = st.session_state.get(KEYS["datas"])
     if isinstance(datas, (tuple, list)) and len(datas) == 2:
         data_inicio, data_fim = datas
-    else:  # usuario ainda selecionando o intervalo
+    else:
         data_inicio = data_fim = None
     return FiltrosFogo(
         data_inicio=data_inicio,
@@ -66,9 +54,8 @@ def ler_filtros() -> FiltrosFogo:
 
 def registrar_decisao(alerta_id: str, decisao: str, justificativa: str = "",
                       severidade_final: str | None = None) -> None:
-    """Persiste a decisao humana sobre um alerta sugerido pelo sistema."""
     st.session_state[KEYS["decisoes"]][alerta_id] = {
-        "decisao": decisao,  # "Aprovado", "Ajustado", "Recusado"
+        "decisao": decisao,
         "justificativa": justificativa,
         "severidade_final": severidade_final,
         "quando": dt.datetime.now().strftime("%d/%m %H:%M"),
@@ -76,12 +63,10 @@ def registrar_decisao(alerta_id: str, decisao: str, justificativa: str = "",
 
 
 def get_decisao(alerta_id: str) -> dict | None:
-    """Retorna a decisao registrada para um alerta, se houver."""
     return st.session_state.get(KEYS["decisoes"], {}).get(alerta_id)
 
 
 def resumo_decisoes() -> dict:
-    """Contadores das decisoes (para os KPIs da Sala de Alertas)."""
     decisoes = st.session_state.get(KEYS["decisoes"], {})
     contagem = {"Aprovado": 0, "Ajustado": 0, "Recusado": 0, "Pendente": 0}
     for d in decisoes.values():

@@ -1,4 +1,4 @@
-"""Camada de estado centralizado (st.session_state)."""
+"""Estado da sessao e acesso a dados com cache."""
 
 from .session import (
     KEYS,
@@ -8,12 +8,3 @@ from .session import (
     resumo_decisoes,
     ler_filtros,
 )
-
-__all__ = [
-    "KEYS",
-    "inicializar_estado",
-    "registrar_decisao",
-    "get_decisao",
-    "resumo_decisoes",
-    "ler_filtros",
-]

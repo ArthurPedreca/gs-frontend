@@ -1,9 +1,4 @@
-"""Tela 4 - Risco Preditivo (modelo de IA).
-
-Expoe o modelo de risco de incendio treinado pelo grupo: metricas de avaliacao,
-importancia das variaveis e a previsao de risco por UF para as condicoes atuais.
-O usuario pode inspecionar uma UF especifica no medidor (gauge) interativo.
-"""
+"""Risco de incendio previsto pelo modelo."""
 
 from __future__ import annotations
 
@@ -24,18 +19,17 @@ def render(ctx: dict) -> None:
     risco = ctx["risco"]
 
     cabecalho_secao(
-        "Risco Preditivo de Incendio (IA)",
-        "Modelo Gradient Boosting treinado sobre variaveis meteorologicas e de "
-        "atividade de fogo. Estima a probabilidade de risco ALTO por UF.",
+        "Risco Preditivo de Incendio",
+        "Modelo Gradient Boosting que estima a probabilidade de risco alto por UF.",
     )
 
     linha_kpis([
         {"label": "Acuracia (teste)", "valor": f"{bundle.acuracia*100:.1f}%",
          "ajuda": "Acertos na base de validacao", "nivel": "Seguro"},
         {"label": "ROC AUC", "valor": f"{bundle.auc:.3f}",
-         "ajuda": "Poder de separacao do modelo", "nivel": "Seguro"},
+         "ajuda": "Poder de separacao", "nivel": "Seguro"},
         {"label": "Amostras de treino", "valor": f"{bundle.n_treino:,}".replace(",", "."),
-         "ajuda": "Exemplos sinteticos governados por funcao fisica"},
+         "ajuda": "Exemplos de treino"},
         {"label": "Variaveis", "valor": str(len(bundle.importancias)),
          "ajuda": "Features preditoras"},
     ])
@@ -43,7 +37,6 @@ def render(ctx: dict) -> None:
     col1, col2 = st.columns([1, 1])
     with col1:
         st.markdown("##### O que mais pesa no risco")
-        st.caption("Importancia relativa de cada variavel para o modelo.")
         imp = (pd.DataFrame({"variavel": list(bundle.importancias.keys()),
                              "importancia": list(bundle.importancias.values())})
                .sort_values("importancia"))

@@ -1,21 +1,8 @@
-"""Pipeline de IA: previsao de risco de incendio + deteccao de anomalias.
+"""Modelo de risco de incendio e deteccao de anomalias.
 
-Implementa o diferencial de "integracao com modelo de IA" da Global Solution:
-
-1. ``treinar_modelo_risco`` treina um classificador (Gradient Boosting) que
-   estima a probabilidade de risco ALTO de incendio a partir de variaveis
-   meteorologicas e de atividade de fogo. O conjunto de treino e sintetico,
-   porem governado por uma funcao fisica plausivel (estiagem + calor + vento +
-   baixa umidade elevam o risco), o que torna o sinal aprendivel e auditavel.
-
-2. ``prever_risco_estados`` aplica o modelo as condicoes atuais de cada UF.
-
-3. ``detectar_anomalias`` sinaliza picos atipicos na serie diaria de focos
-   (z-score movel), util para o storytelling e para disparar alertas.
-
-O modulo nao importa Streamlit. Pode ser treinado/avaliado por console
-(``python -m src.pipelines.risk_pipeline``), provando que a camada de IA roda
-independente da interface.
+Treina um Gradient Boosting para estimar a probabilidade de risco alto de
+incendio a partir das condicoes meteorologicas e da atividade de fogo. Tambem
+marca picos atipicos na serie de focos por z-score.
 """
 
 from __future__ import annotations
@@ -30,14 +17,12 @@ from sklearn.model_selection import train_test_split
 
 from src.config import COR_POR_NIVEL, RANDOM_SEED
 
-# Ordem canonica das features (treino e inferencia devem usar a mesma ordem).
 FEATURES = ["temperatura", "umidade", "vento_kmh", "dias_sem_chuva",
             "precip_7d", "frp_medio"]
 
 
 @dataclass
 class ModeloRisco:
-    """Pacote do modelo treinado + metricas de avaliacao."""
     modelo: GradientBoostingClassifier
     acuracia: float
     auc: float
@@ -46,7 +31,6 @@ class ModeloRisco:
 
 
 def _gerar_dataset(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
-    """Gera amostras sinteticas governadas por uma funcao de risco plausivel."""
     rng = np.random.default_rng(seed)
     temperatura = rng.normal(31, 4, n).clip(18, 46)
     umidade = rng.normal(45, 18, n).clip(8, 98)
@@ -55,8 +39,7 @@ def _gerar_dataset(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
     precip_7d = np.where(dias_sem_chuva > 7, 0.0, rng.exponential(6, n)).clip(0, 60)
     frp_medio = rng.gamma(2.0, 25, n).clip(0, 400)
 
-    # Score latente: combina os fatores fisicos do risco de fogo.
-    # Coeficientes calibrados para um sinal forte (porem ainda probabilistico).
+    # calor + estiagem + vento aumentam o risco; umidade e chuva diminuem
     z = (
         0.14 * (temperatura - 30)
         - 0.12 * (umidade - 45)
@@ -66,7 +49,7 @@ def _gerar_dataset(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
         + 0.015 * (frp_medio - 50)
     )
     prob = 1 / (1 + np.exp(-z))
-    y = (rng.uniform(0, 1, n) < prob).astype(int)  # rotulo com ruido realista
+    y = (rng.uniform(0, 1, n) < prob).astype(int)
 
     X = pd.DataFrame({
         "temperatura": temperatura.round(1),
@@ -80,11 +63,6 @@ def _gerar_dataset(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
 
 
 def treinar_modelo_risco(n: int = 4500, seed: int = RANDOM_SEED) -> ModeloRisco:
-    """Treina e avalia o classificador de risco de incendio.
-
-    Returns:
-        ``ModeloRisco`` com o estimador ajustado e metricas no conjunto de teste.
-    """
     X, y = _gerar_dataset(n, seed)
     X_tr, X_te, y_tr, y_te = train_test_split(
         X, y, test_size=0.25, random_state=seed, stratify=y)
@@ -107,7 +85,6 @@ def treinar_modelo_risco(n: int = 4500, seed: int = RANDOM_SEED) -> ModeloRisco:
 
 
 def classificar_nivel(prob: float) -> str:
-    """Traduz a probabilidade do modelo (0-1) em nivel de criticidade."""
     if prob < 0.40:
         return "Seguro"
     if prob < 0.60:
@@ -122,16 +99,7 @@ def classificar_nivel(prob: float) -> str:
 def prever_risco_estados(
     bundle: ModeloRisco, meteo: pd.DataFrame, fogo_uf: pd.DataFrame
 ) -> pd.DataFrame:
-    """Aplica o modelo as condicoes atuais de cada UF.
-
-    Args:
-        bundle: modelo treinado.
-        meteo: saida do ``weather_provider`` (uma linha por UF).
-        fogo_uf: focos agregados por UF (``fire_pipeline.agregar_por_estado``).
-
-    Returns:
-        DataFrame por UF com ``prob_incendio``, ``nivel`` e ``cor``.
-    """
+    """Risco previsto por UF para as condicoes atuais."""
     base = meteo.merge(
         fogo_uf[["uf", "frp_medio", "focos"]] if not fogo_uf.empty
         else pd.DataFrame(columns=["uf", "frp_medio", "focos"]),
@@ -149,16 +117,7 @@ def prever_risco_estados(
 
 def detectar_anomalias(serie: pd.DataFrame, z_limite: float = 2.0,
                        janela: int = 14) -> pd.DataFrame:
-    """Marca dias com numero de focos atipico (z-score movel).
-
-    Args:
-        serie: saida de ``fire_pipeline.serie_diaria``.
-        z_limite: quantos desvios-padrao para considerar anomalia.
-        janela: tamanho da janela movel.
-
-    Returns:
-        A serie com colunas ``zscore`` e ``anomalia`` (bool).
-    """
+    """Marca dias com numero de focos fora do padrao (z-score movel)."""
     out = serie.copy()
     if out.empty:
         out["zscore"] = []

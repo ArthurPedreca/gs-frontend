@@ -1,9 +1,4 @@
-"""Design system da plataforma BRASA: tokens, CSS e cabecalho de marca.
-
-Centraliza a identidade visual (cores semanticas, tipografia, espacamento) para
-que todas as telas tenham aparencia consistente - um dos diferenciais pedidos
-("design system proprio"). O CSS e injetado uma unica vez por rerun.
-"""
+"""Tema visual: configuracao de pagina, CSS e cabecalho."""
 
 from __future__ import annotations
 
@@ -13,16 +8,13 @@ from src.config import (
     APP_LONG_NAME,
     APP_NAME,
     APP_TAGLINE,
-    NIVEIS_CRITICIDADE,
     PALETA,
 )
 
-# Template Plotly compartilhado por todos os graficos (ver ui/charts.py).
 PLOTLY_TEMPLATE = "plotly_dark"
 
 
 def configurar_pagina() -> None:
-    """Configura a pagina (deve ser a 1a chamada Streamlit do app)."""
     st.set_page_config(
         page_title=f"{APP_NAME} | Central de Eventos Climaticos",
         page_icon="🔥",
@@ -32,7 +24,6 @@ def configurar_pagina() -> None:
 
 
 def injetar_css() -> None:
-    """Injeta o CSS do design system (tipografia, cards, badges, header)."""
     st.markdown(
         f"""
         <style>
@@ -42,7 +33,6 @@ def injetar_css() -> None:
 
         .block-container {{ padding-top: 1.6rem; padding-bottom: 3rem; }}
 
-        /* Cabecalho de marca */
         .brasa-header {{
             display: flex; align-items: center; gap: 16px;
             padding: 18px 22px; border-radius: 16px; margin-bottom: 8px;
@@ -60,7 +50,6 @@ def injetar_css() -> None:
         .brasa-title span {{ color: {PALETA.brand}; }}
         .brasa-sub {{ color: {PALETA.text_muted}; font-size: .86rem; margin: 2px 0 0; }}
 
-        /* Cartao de metrica (KPI) reutilizavel */
         .kpi-card {{
             background: {PALETA.surface}; border: 1px solid {PALETA.grid};
             border-left: 5px solid {PALETA.brand}; border-radius: 14px;
@@ -73,14 +62,12 @@ def injetar_css() -> None:
         .kpi-delta {{ font-size: .78rem; font-weight: 600; margin-top: 2px; }}
         .kpi-help {{ color: {PALETA.text_muted}; font-size: .72rem; margin-top: 4px; }}
 
-        /* Badge de criticidade (cores semanticas) */
         .badge {{
             display: inline-block; padding: 3px 12px; border-radius: 999px;
             font-size: .74rem; font-weight: 700; letter-spacing: .3px;
             color: #0b0b0b;
         }}
 
-        /* Cartao de alerta (human-in-the-loop) */
         .alerta-card {{
             background: {PALETA.surface}; border: 1px solid {PALETA.grid};
             border-radius: 14px; padding: 16px 18px; margin-bottom: 6px;
@@ -104,7 +91,6 @@ def injetar_css() -> None:
 
 
 def render_marca(subtitulo: str | None = None) -> None:
-    """Renderiza o cabecalho de marca (logo + nome + tagline)."""
     sub = subtitulo or APP_TAGLINE
     st.markdown(
         f"""
