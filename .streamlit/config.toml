@@ -1,0 +1,17 @@
+# Tema do design system BRASA (centro de operacoes - dark).
+# Mantem a identidade visual consistente com src/ui/theme.py.
+
+[theme]
+base = "dark"
+primaryColor = "#FF6A3D"            # ember / fogo (cor de marca)
+backgroundColor = "#0E1117"         # fundo base
+secondaryBackgroundColor = "#161B2E" # superficie de cards/sidebar
+textColor = "#E6EAF2"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+# Porta padrao; ajuste se necessario com: streamlit run app.py --server.port 8502
+headless = true
